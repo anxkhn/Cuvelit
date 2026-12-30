@@ -4,15 +4,45 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cuvelit</title>
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">  </head>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" integrity="sha384-HtMZLkYo+pR5/u7zCzXxMJP6QoNnQJt1qkHM0EaOPvGDIzaVZbmYr/TlvUZ/sKAg" crossorigin="anonymous">  </head>
   <body>
     <div id="jobs-container" class="container mx-auto px-4"></div>
     <div id="pagination-container" class="container mx-auto px-4 py-4 text-center">
       </div>
+    <template id="job-template">
+        <div class="rounded-lg border bg-card text-card-foreground shadow-sm w-full md:max-w-4xl mx-auto mb-4">
+            <div class="space-y-4 md:space-y-0 md:flex md:items-center md:justify-between md:px-6 py-6">
+                <div class="flex items-center">
+                    <img alt="Company Logo" class="max-w-10 max-h-10 md:max-w-12 md:max-h-12 mr-3">
+                    <h3 class="text-2xl font-semibold leading-none tracking-tight" data-field="title"></h3>
+                </div>
+                <div class="flex flex-col items-center justify-center">
+                    <a class="inline-block px-6 py-3 text-sm font-medium text-white bg-blue-500 rounded-md" target="_blank" rel="noopener noreferrer">Apply Now</a>
+                </div>
+            </div>
+            <div class="p-6">
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div class="font-medium">Company Name</div>
+                    <div data-field="companyName"></div>
+                    <div class="font-medium">Location</div>
+                    <div data-field="location"></div>
+                    <div class="font-medium">Type</div>
+                    <div data-field="type"></div>
+                    <div class="font-medium">Salary</div>
+                    <div data-field="salary"></div>
+                    <div class="font-medium">Required Experience</div>
+                    <div data-field="requiredExperience"></div>
+                    <div class="font-medium">Skills</div>
+                    <div data-field="skills"></div>
+                </dl>
+            </div>
+        </div>
+    </template>
     <script>
       let allJobs = [];
       let currentPage = 1;
       const jobsPerPage = 10; 
+      const maxApiPages = 100;
 
       document.addEventListener("DOMContentLoaded", () => {
         fetchAllJobs();
@@ -22,7 +52,7 @@
         let page = 1;
         let hasMoreData = true;
 
-        while (hasMoreData) {
+        while (hasMoreData && page <= maxApiPages) {
           try {
             const response = await fetch(
               `https://api.cuvette.tech/api/v1/externaljobs?search=&pageNumber=${page}`
@@ -45,6 +75,13 @@
         renderPagination();
       }
 
+      function isWebUrl(value) {
+        try {
+          return ["http:", "https:"].includes(new URL(value).protocol);
+        } catch {
+          return false;
+        }
+      }
 
         function displayJobs(page) {
             const jobsContainer = document.getElementById("jobs-container");
@@ -54,36 +91,26 @@
             const jobsToDisplay = allJobs.slice(startIndex, endIndex);
 
             jobsToDisplay.forEach((job) => {
-            const jobElement = `
-                <div class="rounded-lg border bg-card text-card-foreground shadow-sm w-full md:max-w-4xl mx-auto mb-4">
-                    <div class="space-y-4 md:space-y-0 md:flex md:items-center md:justify-between md:px-6 py-6">
-                        <div class="flex items-center">
-                            <img alt="Company Logo" class="max-w-10 max-h-10 md:max-w-12 md:max-h-12 mr-3" src="${job.imageUrl}">
-                            <h3 class="text-2xl font-semibold leading-none tracking-tight">${job.title}</h3>
-                        </div>
-                        <div class="flex flex-col items-center justify-center">
-                            <a class="inline-block px-6 py-3 text-sm font-medium text-white bg-blue-500 rounded-md" href="${job.redirectLink}" target="_blank">Apply Now</a>
-                        </div>
-                    </div>
-                    <div class="p-6">
-                        <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                            <div class="font-medium">Company Name</div>
-                            <div>${job.companyName}</div>
-                            <div class="font-medium">Location</div>
-                            <div>${job.location}</div>
-                            <div class="font-medium">Type</div>
-                            <div>${job.type}</div>
-                            <div class="font-medium">Salary</div>
-                            <div>${job.salary}</div>
-                            <div class="font-medium">Required Experience</div>
-                            <div>${job.requiredExperience}</div>
-                            <div class="font-medium">Skills</div>
-                            <div>${job.skills}</div>
-                        </dl>
-                    </div>
-                </div>
-            `;
-            jobsContainer.insertAdjacentHTML("beforeend", jobElement);
+            const card = document.getElementById("job-template").content.cloneNode(true);
+            card.querySelectorAll("[data-field]").forEach((element) => {
+                element.textContent = job[element.dataset.field] ?? "";
+            });
+
+            const image = card.querySelector("img");
+            if (isWebUrl(job.imageUrl) || /^data:image\//i.test(job.imageUrl)) {
+                image.src = job.imageUrl;
+            } else {
+                image.remove();
+            }
+
+            const link = card.querySelector("a");
+            if (isWebUrl(job.redirectLink)) {
+                link.href = job.redirectLink;
+            } else {
+                link.remove();
+            }
+
+            jobsContainer.appendChild(card);
             });
         }
         function renderPagination() {
